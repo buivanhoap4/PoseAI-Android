@@ -19,24 +19,37 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
-
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Extract Android project
-        run: unzip -o PoseAI_Android_v1.0_Source.zip -d build-source
+      - name: Check Android SDK
+        run: |
+          echo "$ANDROID_HOME"
+          ls "$ANDROID_HOME"
+          sdkmanager --version
 
-      - name: Install Android SDK
-        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Extract Android project
+        run: |
+          unzip -o PoseAI_Android_v1.0_Source.zip -d build-source
+          find build-source -name "settings.gradle*"
 
       - name: Build APK
-        working-directory: build-source/PoseAI_Android
-        run: gradle assembleDebug --stacktrace
+        run: |
+          PROJECT_FILE=$(find build-source -name "settings.gradle*" -print -quit)
+          test -n "$PROJECT_FILE"
+          cd "$(dirname "$PROJECT_FILE")"
+          gradle assembleDebug --stacktrace
 
       - name: Prepare APK
-        run: cp build-source/PoseAI_Android/app/build/outputs/apk/debug/app-debug.apk PoseAI.apk
+        run: |
+          APK=$(find build-source -name "app-debug.apk" -print -quit)
+          test -n "$APK"
+          cp "$APK" PoseAI.apk
 
       - uses: actions/upload-artifact@v4
         with:
