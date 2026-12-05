@@ -10,6 +10,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - uses: actions/checkout@v4
@@ -23,15 +24,29 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Check Android SDK
+      - name: Configure Android SDK
+        shell: bash
         run: |
-          echo "$ANDROID_HOME"
-          ls "$ANDROID_HOME"
-          sdkmanager --version
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)
+          fi
+
+          test -n "$SDKMANAGER"
+          test -x "$SDKMANAGER"
+
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          echo "SDKMANAGER=$SDKMANAGER" >> "$GITHUB_ENV"
+
+          "$SDKMANAGER" --version
 
       - name: Install Android SDK packages
+        shell: bash
         run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          if [ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" ] || [ ! -d "$ANDROID_HOME/build-tools/35.0.0" ]; then
+            "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
+          fi
 
       - name: Extract Android project
         run: |
@@ -50,6 +65,7 @@ jobs:
           APK=$(find build-source -name "app-debug.apk" -print -quit)
           test -n "$APK"
           cp "$APK" PoseAI.apk
+          ls -lh PoseAI.apk
 
       - uses: actions/upload-artifact@v4
         with:
